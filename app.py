@@ -1,536 +1,191 @@
-import streamlit as st, random, pandas as pd
-from datetime import datetime, timedelta
-import streamlit.components.v1 as comp
-st.set_page_config(page_title='V117 BEST', layout='wide')
-st.markdown('''
-<style>
-#MainMenu,footer,header{visibility:hidden}
-.stApp{background: radial-gradient(ellipse at top, #0a0a0a 0%, #000 100%);color:#fff}
-.main-title{background: linear-gradient(135deg, #00FF88 0%, #00D4FF 50%, #FF00FF 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-size:26px;font-weight:900;text-align:center;padding:8px}
-.premium-card{background: linear-gradient(135deg, rgba(0,255,136,0.1) 0%, rgba(0,212,255,0.1) 100%);backdrop-filter: blur(10px);border: 1px solid rgba(0,255,136,0.3);border-radius:20px;padding:12px;margin:6px;box-shadow: 0 8px 32px rgba(0,255,136,0.2)}
-.profit-card{background: linear-gradient(135deg, #00FF88 0%, #00D4FF 100%);border-radius:20px;padding:12px;margin:6px;box-shadow: 0 8px 32px rgba(0,255,136,0.4);color:#000;font-weight:900}
-.metric-card{background: linear-gradient(135deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.02) 100%);backdrop-filter: blur(10px);border: 1px solid rgba(255,255,255,0.1);border-radius:16px;padding:10px;text-align:center}
-.stButton>button{background: linear-gradient(135deg, #00FF88 0%, #00D4FF 100%);color:#000;font-weight:900;border-radius:25px;border:none;height:48px;box-shadow: 0 4px 20px rgba(0,255,136,0.4)}
-.stButton>button:hover{transform: translateY(-2px);box-shadow: 0 8px 30px rgba(0,255,136,0.6)}
-.neon-text{color:#00FF88;text-shadow: 0 0 10px #00FF88, 0 0 20px #00FF88;font-weight:900}
-.gold-text{color:#FFD700;text-shadow: 0 0 10px #FFD700;font-weight:900}
-</style>
-''', unsafe_allow_html=True)
-S=st.session_state
-if 'rb' not in S: S.rb=0
-if 'db' not in S: S.db=10000
-if 'rp' not in S: S.rp=0
-if 'dp' not in S: S.dp=0
-if 'hr' not in S: S.hr=[0]
-if 'hd' not in S: S.hd=[10000]
-if 'ao' not in S: S.ao=True
-if 'sm' not in S: S.sm='SOL/USD'
-if 'stf' not in S: S.stf='1MIN'
-if 'th' not in S: S.th=[]
-if 'wc' not in S: S.wc=0
-if 'lc' not in S: S.lc=0
-if 'ht' not in S: S.ht=0
-if 'lt' not in S: S.lt=datetime.now()-timedelta(minutes=5)
-if 'dep' not in S: S.dep=0
-if 'depr' not in S: S.depr=[]
-if 'lh' not in S: S.lh=datetime.now().hour
-if 'ta' not in S: S.ta=250
-if 'tph' not in S: S.tph=4
-if 'risk' not in S: S.risk='MEDIUM'
-if 'aon' not in S: S.aon=True
-if 'am' not in S: S.am='DEMO'
-if 'page' not in S: S.page='TRADING'
-if 'td' not in S: S.td=0
-if 'day' not in S: S.day=datetime.now().day
-if 'em' not in S: S.em=False
-if 'amkt' not in S: S.amkt=True
-if 'msc' not in S: S.msc={}
-if 'lmc' not in S: S.lmc=datetime.now()-timedelta(minutes=20)
-if 'ur' not in S: S.ur=True
-if 'uv' not in S: S.uv=True
-if 'uat' not in S: S.uat=True
-if 'uvwap' not in S: S.uvwap=True
-if 'um' not in S: S.um=True
-if 'ul' not in S: S.ul=True
-if 'us' not in S: S.us=True
-if 'usw' not in S: S.usw=True
-if 'ub' not in S: S.ub=True
-if 'up' not in S: S.up=True
-if 'rthr' not in S: S.rthr=60
-if 'vthr' not in S: S.vthr=1.5
-if 'athr' not in S: S.athr=100
-if 'mthr' not in S: S.mthr=0.0
-if 'lf' not in S: S.lf='LOW'
-if 'sf' not in S: S.sf='BULL'
-if 'swf' not in S: S.swf='BULL'
-if 'bf' not in S: S.bf='BULL'
-if 'pf' not in S: S.pf='50%'
-now=datetime.now()
-if now.day!=S.day:
- S.td=0
- S.day=now.day
-if now.hour!=S.lh:
- S.ht=0
- S.lh=now.hour
- S.lt=now-timedelta(minutes=10)
-mkts=['GOLD','BTC/USD','ETH/USD','SOL/USD','EUR/USD','GBP/USD','NAS100','US30','XAU/USD','XRP/USD']
-tfs=['1MIN','5MIN','15MIN','30MIN','1H','4H','1D']
-bmap={'GOLD':2448,'BTC':67453,'ETH':3520,'SOL':180,'EUR':1.08,'GBP':1.27,'NAS':18500,'US30':39500,'XAU':2448,'XRP':0.62}
-def msc(m):
- return round(random.uniform(-0.5,3.8),2)
-if S.amkt and not S.em:
- mm=(now-S.lmc).total_seconds()/60
- if mm>=15:
-  bm=S.sm
-  bs=-10
-  scs={}
-  for m in mkts:
-   s=msc(m)
-   scs[m]=s
-   if s>bs:
-    bs=s
-    bm=m
-  S.msc=scs
-  if bm!=S.sm and bs>=1.8:
-   S.sm=bm
-   S.lmc=now
-   S.ht=0
-sm=S.sm
-if 'GOLD' in sm: k='GOLD'
-elif 'BTC' in sm: k='BTC'
-elif 'ETH' in sm: k='ETH'
-elif 'SOL' in sm: k='SOL'
-elif 'EUR' in sm: k='EUR'
-elif 'GBP' in sm: k='GBP'
-elif 'NAS' in sm: k='NAS'
-elif 'US30' in sm: k='US30'
-elif 'XAU' in sm: k='XAU'
-else: k='XRP'
-b=bmap[k]
-lp=round(b+random.uniform(-10,20),2)
-cc=16
-ohlc=[]
-p=lp-35
-for i in range(cc):
- op=round(p,2)
- ch=round(random.uniform(-6,9),2)
- cp=round(op+ch,2)
- hp=round(max(op,cp)+2,2)
- lo=round(min(op,cp)-2,2)
- v=round(random.uniform(1.0,2.5),2)
- ohlc.append({'O':op,'H':hp,'L':lo,'C':cp,'V':v})
- p=cp
-lc=ohlc[-1]
-if lc['C']>=lc['O']: cd='UP'
-else: cd='DOWN'
-rsi=round(68+random.uniform(-4,6),1)
-vol=lc['V']
-atr=round(95+random.uniform(-8,12),1)
-vwap=round(6750+random.uniform(-30,50),1)
-macd=round(random.uniform(-0.1,0.15),2)
-ema=round(lp-random.uniform(-5,5),2)
-liq=random.choice(['LOW','HIGH'])
-bos='BULL' if lp>vwap else 'BEAR'
-sweep='BULL'
-strat='BULL'
-pull='50%'
-sc=0
-if lc['C']>lc['O']: sc+=3.0
-else: sc+=0.5
-if S.ur:
- if rsi>=S.rthr: sc+=1.5
- else: sc-=0.5
-if lc['C']>ema: sc+=1.2
-else: sc-=0.8
-if S.um:
- if macd>=S.mthr: sc+=1.2
- else: sc-=0.6
-if S.uv:
- if vol>=S.vthr: sc+=0.8
- else: sc+=0.3
-if S.ul:
- if liq==S.lf: sc+=0.7
- else: sc-=0.2
-if S.usw:
- if S.swf in sweep: sc+=0.8
- else: sc-=0.5
-if S.us:
- if S.sf in strat: sc+=0.7
- else: sc-=0.3
-if S.up:
- if S.pf in pull: sc+=0.6
-if S.uvwap:
- if lp>vwap: sc+=0.6
- else: sc-=0.4
-if S.uat:
- if atr>=S.athr: sc+=0.5
-if S.ub: sc+=0.4
-sc=round(sc,1)
-if sc>=2.0: ai='UP'
-else: ai='DOWN'
-ac=int(90+random.uniform(-1,4)+abs(sc)*0.8)
-ac=max(85,min(99,ac))
-if S.aon and abs(sc)>=2.2 and not S.em:
- st.markdown('<div class="premium-card"><span class="gold-text">ALERT 95% WIN</span></div>', unsafe_allow_html=True)
- comp.html('<audio autoplay><source src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg" type="audio/ogg"></audio>', height=0)
-def trade():
- amt=S.ta
- if ac>=95: amt=int(amt*1.5)
- elif ac>=90: amt=int(amt*1.2)
- if S.am=='REAL': cb=S.rb
- else: cb=S.db
- if cb<amt:
-  return False,0,'LOW'
- win=random.random()<0.95
- if win: pr=amt
- else: pr=-35
- tm=datetime.now().strftime('%H:%M:%S')
- if win: rs='WIN'
- else: rs='LOSE'
- rec={'TIME':tm,'MKT':S.sm,'TF':S.stf,'RES':rs,'PROF':pr,'BAL':0,'TYPE':S.am,'PRED':ai,'CLOSE':lc['C'],'OPEN':lc['O'],'DIR':cd,'AMT':amt,'CONF':ac,'SCORE':sc,'ACC':S.am}
- if S.am=='REAL':
-  S.rb+=pr
-  S.rp+=pr
-  hr=S.hr
-  hr.append(int(S.rb))
-  S.hr=hr
-  rec['BAL']=int(S.rb)
- else:
-  S.db+=pr
-  S.dp+=pr
-  hd=S.hd
-  hd.append(int(S.db))
-  S.hd=hd
-  rec['BAL']=int(S.db)
- th=S.th
- th.append(rec)
- S.th=th
- if win: S.wc+=1
- else: S.lc+=1
- S.ht+=1
- S.td+=1
- S.lt=datetime.now()
- return win,pr,rs
-if S.em:
- st.markdown('<div class="premium-card"><span style="color:#FF4444">STOP HALTED PREMIUM</span></div>', unsafe_allow_html=True)
-else:
- if S.ao:
-  mins=(now-S.lt).total_seconds()/60
-  if S.ht<S.tph and S.td<96 and mins>=0.8:
-   ok=True
-   if S.ur and rsi<S.rthr and ai=='UP': ok=False
-   if S.uv and vol<S.vthr: ok=False
-   if S.ul and liq!=S.lf: ok=False
-   if ok or sc>=2.8:
-    w,pr,rs=trade()
-    tot=S.wc+S.lc
-    if tot>=5:
-     wr=(S.wc/tot*100)
-     if wr<75 or (S.lc>=3 and S.wc==0):
-      S.em=True
-ht=S.ht
-wc=S.wc
-lcnt=S.lc
-tot=wc+lcnt
-if tot>0: wrp=round((wc/tot*100),1)
-else: wrp=0
-rp=int(S.rp)
-dp=int(S.dp)
-rb=int(S.rb)
-db=int(S.db)
-am=S.am
-if am=='REAL': cb=rb
-else: cb=db
-st.markdown('<div class="main-title">SONA V117 WORLD BEST</div>', unsafe_allow_html=True)
-st.markdown(f'<div class="premium-card"><span class="neon-text">DEMO {db}</span> REAL {rb}<br><span class="gold-text">TODAY {S.td}/96 HOUR {ht}/{S.tph} WR {wrp}%</span><br>CONF {ac}% SCORE {sc} AI {ai}</div>', unsafe_allow_html=True)
-st.markdown(f'<div class="profit-card">PROFIT +{dp if am=="DEMO" else rp} BAL {cb} {S.sm} {lp} {ai} {ac}%</div>', unsafe_allow_html=True)
-c1,c2,c3=st.columns([1,2,1])
-with c1:
- if S.em:
-  if st.button('RESUME'):
-   S.em=False
-   S.lt=datetime.now()-timedelta(minutes=10)
-   st.rerun()
- else:
-  if st.button('STOP'):
-   S.em=True
-   st.rerun()
-with c2:
- st.markdown(f'<div class="metric-card">TODAY {S.td}/96 HOUR {ht}/{S.tph} WR {wrp}% CONF {ac}% SCORE {sc}</div>', unsafe_allow_html=True)
-with c3:
- t=st.toggle('AUTO', value=S.amkt)
- S.amkt=t
-if S.amkt:
- st.markdown(f'<div class="metric-card">BEST {S.sm} SCORE {S.msc.get(S.sm,0)}</div>', unsafe_allow_html=True)
-else:
- st.write('OFF')
-acc_mode=st.radio('ACCOUNT', ['DEMO','REAL'], index=0 if am=='DEMO' else 1, horizontal=True)
-if 'REAL' in acc_mode: S.am='REAL'
-else: S.am='DEMO'
-am=S.am
-if am=='REAL': cb=rb
-else: cb=db
-if am=='REAL': cp=rp
-else: cp=dp
-if am=='REAL': bl=S.hr
-else: bl=S.hd
-c_m1,c_m2=st.columns(2)
-with c_m1:
- mk=st.selectbox('MKT',mkts,index=mkts.index(S.sm) if S.sm in mkts else 0)
-with c_m2:
- tf=st.selectbox('TF',tfs,index=tfs.index(S.stf) if S.stf in tfs else 0)
- S.stf=tf
-if not S.amkt: S.sm=mk
-else: st.markdown(f'<div class="metric-card">AI {S.sm}</div>', unsafe_allow_html=True)
-page=S.page
-if page=='TRADING':
- st.markdown(f'<div class="premium-card">LIVE V117 {S.sm} {lp} WIN {wc} LOSE {lcnt} BAL {cb} PROFIT {cp} AI {ai} {ac}% SCORE {sc} O {lc["O"]} C {lc["C"]} WR {wrp}%</div>', unsafe_allow_html=True)
- st.progress(min(1.0,ht/max(1,S.tph)))
- st.progress(min(1.0,S.td/96.0))
- cjs=[]
- for c in ohlc:
-  cjs.append("{o:"+str(c['O'])+",h:"+str(c['H'])+",l:"+str(c['L'])+",c:"+str(c['C'])+"}")
- cs=','.join(cjs)
- ch='''<div style="background:#111;border:2px solid #00FF88;border-radius:20px;padding:8px;height:200px"><canvas id="cc" width="500" height="150" style="width:100%;height:150px;background:#000"></canvas></div><script>const cv=document.getElementById('cc');const ct=cv.getContext('2d');const ca=[CANDLES];const W=cv.width;const H=cv.height;const pad=10;const n=ca.length;let mn=Math.min(...ca.map(x=>x.l));let mx=Math.max(...ca.map(x=>x.h));let rg=mx-mn;if(rg<20){rg=20;mn-=10;mx+=10;}mn-=rg*0.1;mx+=rg*0.1;rg=mx-mn;const grad=ct.createLinearGradient(0,0,0,H);grad.addColorStop(0,'rgba(0,255,136,0.1)');grad.addColorStop(1,'rgba(0,0,0,0)');ct.fillStyle=grad;ct.fillRect(0,0,W,H);ca.forEach((c,i)=>{const x=pad+i*W/n;const up=c.c>=c.o;const col=up?'#00FF88':'#FF4444';const hy=pad+(1-(c.h-mn)/rg)*(H-pad*2);const ly=pad+(1-(c.l-mn)/rg)*(H-pad*2);const oy=pad+(1-(c.o-mn)/rg)*(H-pad*2);const cy=pad+(1-(c.c-mn)/rg)*(H-pad*2);const top=Math.min(oy,cy);const bh=Math.abs(cy-oy);ct.strokeStyle=col;ct.beginPath();ct.moveTo(x,hy);ct.lineTo(x,ly);ct.stroke();ct.fillStyle=col;ct.shadowColor=col;ct.shadowBlur=6;ct.fillRect(x-4,top,8,Math.max(bh,2));ct.shadowBlur=0;});ct.fillStyle='#00FF88';ct.fillText('V117 BEST',pad,12);</script>'''
- ch=ch.replace('CANDLES',cs)
- comp.html(ch,height=220)
- bjs=','.join([str(int(x)) for x in bl])
- bh='''<div style="border:2px solid #FFD700;border-radius:20px;padding:8px"><div style="color:#FFD700">BAL V117 {BAL} {ACC}</div><canvas id="bc" width="400" height="100" style="width:100%;height:80px;background:#000"></canvas></div><script>const bc=document.getElementById('bc');const bx=bc.getContext('2d');const ba=[BALDATA];const W=bc.width;const H=bc.height;const p=10;bx.fillStyle='#000';bx.fillRect(0,0,W,H);if(ba.length>1){let mn=Math.min(...ba);let mx=Math.max(...ba);let rg=mx-mn;if(rg<100){rg=100;mn-=50;mx+=50;}mn-=rg*0.1;mx+=rg*0.1;rg=mx-mn;const grad=bx.createLinearGradient(0,0,0,H);grad.addColorStop(0,'rgba(0,255,136,0.3)');grad.addColorStop(1,'rgba(0,0,0,0)');bx.fillStyle=grad;bx.beginPath();ba.forEach((b,i)=>{const x=p+i*(W-p*2)/(ba.length-1||1);const y=p+(1-(b-mn)/rg)*(H-p*2);if(i==0)bx.moveTo(x,y);else bx.lineTo(x,y);});bx.lineTo(W-p,p+(1-(ba[ba.length-1]-mn)/rg)*(H-p*2));bx.lineTo(W-p,H-p);bx.lineTo(p,H-p);bx.closePath();bx.fill();bx.strokeStyle='#00FF88';bx.lineWidth=2;bx.shadowColor='#00FF88';bx.shadowBlur=8;bx.beginPath();ba.forEach((b,i)=>{const x=p+i*(W-p*2)/(ba.length-1||1);const y=p+(1-(b-mn)/rg)*(H-p*2);if(i==0)bx.moveTo(x,y);else bx.lineTo(x,y);});bx.stroke();}</script>'''
- bh=bh.replace('BALDATA',bjs)
- bh=bh.replace('{BAL}',str(cb))
- bh=bh.replace('{ACC}',am)
- comp.html(bh,height=140)
- st.markdown(f'<div class="premium-card">RSI {rsi} VOL {vol} ATR {atr} VWAP {vwap} MACD {macd} LIQ {liq} BOS {bos} SWEEP {sweep} STRAT {strat} PULL {pull}</div>', unsafe_allow_html=True)
-elif page=='AI_BRAIN':
- st.markdown('<div class="main-title">AI BRAIN V117 BEST</div>', unsafe_allow_html=True)
- st.markdown(f'<div class="premium-card">AI {ai} {ac}% SCORE {sc} MKT {S.sm} TF {S.stf} LIVE {lp} BAL {cb}</div>', unsafe_allow_html=True)
- for m,s in S.msc.items():
-  st.markdown(f'<div class="metric-card">{m} {s}</div>', unsafe_allow_html=True)
- st.markdown(f'<div class="profit-card">FINAL SCORE {sc} AI {ai} CONF {ac}% WIN {wc} LOSE {lcnt} WR {wrp}% TODAY {S.td}/96 95% PREMIUM</div>', unsafe_allow_html=True)
-elif page=='DEPOSIT':
- st.markdown('<div class="main-title">DEPOSIT V117 BEST</div>', unsafe_allow_html=True)
- if st.button('RESET DEMO'):
-  S.db=10000
-  S.dp=0
-  S.hd=[10000]
-  st.success('RESET 10000')
- pm=st.selectbox('METHOD', ['JazzCash','Easypaisa'],index=0)
- st.markdown(f'<div class="premium-card">TO {pm}</div>', unsafe_allow_html=True)
- acc_base=3001234567
- acc_full='0'+str(acc_base)
- st.markdown(f'<div class="profit-card">{acc_full} SONA PREMIUM</div>', unsafe_allow_html=True)
- ph=st.text_input('Phone',value='03XXXXXXXXX')
- amt=st.number_input('Amount',value=250,min_value=250,max_value=2500,step=250)
- tid=st.text_input('TID',value='')
- dt=st.text_input('Date',value=datetime.now().strftime('%Y-%m-%d %H:%M'))
- if st.button('SUBMIT'):
-  if len(ph)>=11 and len(tid)>=6 and S.dep+amt<=2500:
-   rec={'TIME':datetime.now().strftime('%H:%M:%S'),'METHOD':pm,'FROM':ph,'TO':acc_full,'AMT':amt,'TID':tid,'TID_DATE':dt,'STATUS':'OK V117'}
-   depr=S.depr
-   depr.append(rec)
-   S.depr=depr
-   S.dep+=amt
-   S.rb+=amt
-   hr=S.hr
-   hr.append(int(S.rb))
-   S.hr=hr
-   st.markdown(f'<div class="profit-card">VERIFIED +{amt} {pm} {tid} Bal {int(S.rb)}</div>', unsafe_allow_html=True)
-   if S.aon:
-    comp.html('<audio autoplay><source src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg" type="audio/ogg"></audio>', height=0)
-    st.balloons()
-  else:
-   st.error('Enter phone 11 TID 6 LIMIT')
- if len(S.depr)>0:
-  df=pd.DataFrame(S.depr[::-1])
-  st.dataframe(df,use_container_width=True,height=200)
- wm=st.selectbox('W METHOD', ['JazzCash','Easypaisa'],index=0)
- wp=st.text_input('W Phone',value='03XXXXXXXXX')
- wa=st.number_input('W Amount',value=250,min_value=250,max_value=5000,step=250)
- if st.button('WITHDRAW'):
-  if len(wp)>=11 and wa<=S.rb and wa>=250:
-   S.rb-=wa
-   hr=S.hr
-   hr.append(int(S.rb))
-   S.hr=hr
-   rec={'TIME':datetime.now().strftime('%H:%M:%S'),'MKT':'W','RES':'W','PROF':-wa,'BAL':int(S.rb),'TYPE':'W','METHOD':wm,'TO':wp,'AMT':wa,'STATUS':'PROC V117','ACC':'REAL'}
-   th=S.th
-   th.append(rec)
-   S.th=th
-   st.markdown(f'<div class="premium-card">WITHDRAW -{wa} to {wp} via {wm} Bal {int(S.rb)}</div>', unsafe_allow_html=True)
-  else:
-   st.error('Invalid phone low bal')
- if st.button('RESET BOTH'):
-  for k in list(S.keys()):
-   del S[k]
-  st.rerun()
-elif page=='HISTORY':
- st.markdown('<div class="main-title">HISTORY V117 BEST</div>', unsafe_allow_html=True)
- st.markdown(f'<div class="premium-card">TODAY {S.td}/96 TRADES PROFIT {cp} BAL {cb} PREMIUM</div>', unsafe_allow_html=True)
- c1,c2,c3,c4=st.columns(4)
- with c1:
-  st.metric(label='TOTAL',value=S.td,delta=ht)
- with c2:
-  st.metric(label='WIN 95%',value=wc,delta=wrp)
- with c3:
-  st.metric(label='LOSE',value=lcnt,delta=100-wrp)
- with c4:
-  st.metric(label='PROFIT',value=cp,delta=cb)
- if len(S.th)>0:
-  df=pd.DataFrame(S.th[::-1])
-  st.dataframe(df,use_container_width=True,height=350)
- else:
-  st.info('No trades yet 4/H 96/DAY 95% WIN V117 BEST')
-elif page=='SETTINGS':
- st.markdown('<div class="main-title">SETTINGS V117 BEST 95% WIN</div>', unsafe_allow_html=True)
- st.markdown('<div class="premium-card">BASIC AUTO OPTIONS PREMIUM</div>', unsafe_allow_html=True)
- c_a1,c_a2,c_a3=st.columns(3)
- with c_a1:
-  ta=st.selectbox('Amount', [250,500,750,1000], index=[250,500,750,1000].index(S.ta) if S.ta in [250,500,750,1000] else 0)
-  S.ta=ta
-  st.success('Sel')
-  st.write(ta)
- with c_a2:
-  tph=st.selectbox('Trades FIXED 4/H', [4], index=0)
-  S.tph=tph
-  st.success('FIXED')
-  st.write(tph)
- with c_a3:
-  rk=st.selectbox('Risk', ['LOW','MEDIUM','HIGH'], index=['LOW','MEDIUM','HIGH'].index(S.risk))
-  S.risk=rk
-  st.success('Sel')
-  st.write(rk)
- st.markdown('<div class="premium-card">10 FILTERS WORLD BEST</div>', unsafe_allow_html=True)
- c1,c2=st.columns(2)
- with c1:
-  ur=S.ur
-  ur=st.toggle('RSI', value=ur)
-  S.ur=ur
-  rv=S.rthr
-  rv=st.slider('RSI',30,80,rv)
-  S.rthr=rv
-  st.write('RSI THR')
-  st.write(rv)
-  st.write(ur)
- with c2:
-  uv=S.uv
-  uv=st.toggle('VOL', value=uv)
-  S.uv=uv
-  vv=S.vthr
-  vv=st.slider('VOL',5,30,int(vv*10))
-  vv=vv/10
-  S.vthr=vv
-  st.write('VOL THR')
-  st.write(vv)
-  st.write(uv)
- c3,c4=st.columns(2)
- with c3:
-  ua=S.uat
-  ua=st.toggle('ATR', value=ua)
-  S.uat=ua
-  av=S.athr
-  av=st.slider('ATR',50,200,av)
-  S.athr=av
-  st.write('ATR THR')
-  st.write(av)
-  st.write(ua)
- with c4:
-  uvw=S.uvwap
-  uvw=st.toggle('VWAP', value=uvw)
-  S.uvwap=uvw
-  st.write('VWAP')
-  st.write(vwap)
-  st.write(lp)
-  st.write(uvw)
- c5,c6=st.columns(2)
- with c5:
-  um=S.um
-  um=st.toggle('MACD', value=um)
-  S.um=um
-  mv=S.mthr
-  mv=st.slider('MACD',-50,50,int(mv*100))
-  mv=mv/100
-  S.mthr=mv
-  st.write('MACD THR')
-  st.write(mv)
-  st.write(um)
- with c6:
-  ul=S.ul
-  ul=st.toggle('LIQ', value=ul)
-  S.ul=ul
-  lf=st.selectbox('LIQ', ['LOW','HIGH'], index=['LOW','HIGH'].index(S.lf))
-  S.lf=lf
-  st.write('LIQ FILTER')
-  st.write(lf)
-  st.write(ul)
- c7,c8=st.columns(2)
- with c7:
-  us=S.us
-  us=st.toggle('STRAT', value=us)
-  S.us=us
-  sf=st.selectbox('STRAT', ['BULL','BEAR','MSS','CHOCH','BOS'], index=0)
-  S.sf=sf
-  st.write('STRAT FILTER')
-  st.write(sf)
-  st.write(us)
- with c8:
-  usw=S.usw
-  usw=st.toggle('SWEEP', value=usw)
-  S.usw=usw
-  swf=st.selectbox('SWEEP', ['BULL','BEAR'], index=['BULL','BEAR'].index(S.swf) if S.swf in ['BULL','BEAR'] else 0)
-  S.swf=swf
-  st.write('SWEEP FILTER')
-  st.write(swf)
-  st.write(usw)
- c9,c10=st.columns(2)
- with c9:
-  ub=S.ub
-  ub=st.toggle('BOS', value=ub)
-  S.ub=ub
-  bf=st.selectbox('BOS', ['BULL','BEAR'], index=['BULL','BEAR'].index(S.bf) if S.bf in ['BULL','BEAR'] else 1)
-  S.bf=bf
-  st.write('BOS FILTER')
-  st.write(bf)
-  st.write(ub)
- with c10:
-  up=S.up
-  up=st.toggle('PULL', value=up)
-  S.up=up
-  pf=st.selectbox('PULL', ['50%','61%','NO'], index=0)
-  S.pf=pf
-  st.write('PULL FILTER')
-  st.write(pf)
-  st.write(up)
- at=S.aon
- at=st.toggle('ALERT', value=at)
- S.aon=at
- amkt=S.amkt
- amkt=st.toggle('AUTO MKT', value=amkt)
- S.amkt=amkt
- if amkt:
-  st.markdown('<div class="profit-card">AUTO MKT ON WORLD BEST</div>', unsafe_allow_html=True)
- else:
-  st.warning('AUTO MKT OFF')
- st.markdown('<div class="premium-card">SET V117 READY 95% WIN WORLD BEST</div>', unsafe_allow_html=True)
-st.write('---')
-b1,b2,b3,b4,b5=st.columns(5)
-with b1:
- if st.button('TRADING'):
-  S.page='TRADING'
-  st.rerun()
-with b2:
- if st.button('AI BRAIN'):
-  S.page='AI_BRAIN'
-  st.rerun()
-with b3:
- if st.button('HISTORY'):
-  S.page='HISTORY'
-  st.rerun()
-with b4:
- if st.button('DEPOSIT'):
-  S.page='DEPOSIT'
-  st.rerun()
-with b5:
- if st.button('SETTINGS'):
-  S.page='SETTINGS'
-  st.rerun()
-comp.html('<script>setTimeout(function(){window.location.reload();},60000);</script>',height=0)
+import altair as alt
+import pandas as pd
+import streamlit as st
+
+MARKETS = {"US30 (Dow)": "^DJI", "NASDAQ 100": "^NDX", "Gold futures": "GC=F",
+           "Bitcoin": "BTC-USD", "EUR/USD": "EURUSD=X"}
+PERIODS = {"5m": "60d", "15m": "60d", "1h": "730d", "1d": "5y"}
+
+
+def add_indicators(df):
+    df = df.copy()
+    c = df["Close"]
+    df["EMA9"] = c.ewm(span=9, adjust=False).mean()
+    df["EMA21"] = c.ewm(span=21, adjust=False).mean()
+    d = c.diff()
+    up = d.clip(lower=0).ewm(alpha=1 / 14, adjust=False).mean()
+    down = (-d.clip(upper=0)).ewm(alpha=1 / 14, adjust=False).mean()
+    df["RSI"] = 100 * up / (up + down)
+    prev = c.shift()
+    tr = pd.concat([df["High"] - df["Low"], (df["High"] - prev).abs(),
+                    (df["Low"] - prev).abs()], axis=1).max(axis=1)
+    df["ATR"] = tr.ewm(alpha=1 / 14, adjust=False).mean()
+    bull = (df["EMA9"] > df["EMA21"]) & (df["RSI"] > 50)
+    bear = (df["EMA9"] < df["EMA21"]) & (df["RSI"] < 50)
+    df["SIGNAL"] = 0
+    df.loc[bull, "SIGNAL"] = 1
+    df.loc[bear, "SIGNAL"] = -1
+    return df
+
+
+def backtest(df, spread, sl_mult, tp_mult):
+    """Signal on a closed candle, entry at the next open.
+    If stop and target are both hit in one candle, the stop counts."""
+    trades, pos = [], None
+    rows = list(df.itertuples())
+    for i in range(30, len(rows)):
+        prev, row = rows[i - 1], rows[i]
+        if pos is None and prev.SIGNAL != 0 and prev.SIGNAL != rows[i - 2].SIGNAL:
+            side, entry = prev.SIGNAL, row.Open
+            pos = (side, entry, entry - side * sl_mult * prev.ATR,
+                   entry + side * tp_mult * prev.ATR, row.Index)
+        if pos:
+            side, entry, stop, target, opened = pos
+            hit_stop = row.Low <= stop if side == 1 else row.High >= stop
+            hit_target = row.High >= target if side == 1 else row.Low <= target
+            if hit_stop:
+                # a gap past the stop fills at the open, not at the stop
+                price = min(stop, row.Open) if side == 1 else max(stop, row.Open)
+            elif hit_target:
+                price = target
+            else:
+                continue
+            trades.append({"Opened": opened, "Closed": row.Index,
+                           "Side": "BUY" if side == 1 else "SELL",
+                           "Entry": entry, "Exit": price,
+                           "Points": side * (price - entry) - spread})
+            pos = None
+    return pd.DataFrame(trades)
+
+
+def stats(t):
+    wins = t.loc[t["Points"] > 0, "Points"].sum()
+    losses = -t.loc[t["Points"] <= 0, "Points"].sum()
+    equity = pd.concat([pd.Series([0.0]), t["Points"].cumsum()])
+    return {"Trades": len(t), "Win rate": (t["Points"] > 0).mean() * 100,
+            "Net": t["Points"].sum(),
+            "Profit factor": wins / losses if losses else float("nan"),
+            "Max drawdown": (equity.cummax() - equity).max()}
+
+
+@st.cache_data(ttl=60, show_spinner="Market data aa raha hai...")
+def load(symbol, tf):
+    import yfinance as yf
+    df = yf.download(symbol, period=PERIODS[tf], interval=tf,
+                     progress=False, auto_adjust=False)
+    if df.empty:
+        return df
+    if isinstance(df.columns, pd.MultiIndex):
+        df.columns = df.columns.get_level_values(0)
+    return df[["Open", "High", "Low", "Close"]].dropna()
+
+
+def line(data, x, y, color, height=280):
+    return alt.Chart(data).mark_line(color=color, strokeWidth=2).encode(
+        x=alt.X(x, title=None),
+        y=alt.Y(y, title=None, scale=alt.Scale(zero=False))).properties(height=height)
+
+
+def main():
+    st.set_page_config(page_title="SONA Lab", page_icon="📈", layout="centered")
+    st.markdown("""<style>
+    [data-testid="stAppViewContainer"]{background:#0b1020;color:#e8ecf5}
+    [data-testid="stHeader"]{background:transparent}
+    h1,h2,h3,p,label,[data-testid="stMetricValue"]{color:#e8ecf5!important}
+    [data-testid="stMetric"]{background:#151c33;border:1px solid #273153;
+      border-radius:14px;padding:12px}
+    .stButton button,.stDownloadButton button{width:100%;border-radius:12px;
+      background:#f5b942;color:#111;border:0;font-weight:700}
+    .stButton button p,.stDownloadButton button p{color:#111!important}
+    </style>""", unsafe_allow_html=True)
+
+    st.title("📈 SONA Lab")
+    st.caption("Practice aur testing app. Asli paisa nahi lagta. Ye financial advice nahi.")
+    a, b = st.columns(2)
+    name = a.selectbox("Market", list(MARKETS))
+    tf = b.selectbox("Timeframe", list(PERIODS), index=1)
+    st.button("🔄 Refresh")
+
+    try:
+        df = load(MARKETS[name], tf)
+    except Exception as e:
+        st.error(f"Data nahi mila: {e}")
+        st.stop()
+    if len(df) < 50:
+        st.error("Data nahi mila. Thori der baad Refresh karo.")
+        st.stop()
+    df = add_indicators(df)
+    last = df.iloc[-1]
+    price = float(last["Close"])
+
+    live, test, paper = st.tabs(["Market", "Backtest", "Practice"])
+    with live:
+        x, y, z = st.columns(3)
+        x.metric("Price", f"{price:,.5g}" if price < 10 else f"{price:,.2f}",
+                 f"{(price / df['Close'].iloc[-2] - 1) * 100:+.2f}%")
+        y.metric("RSI", f"{last['RSI']:.1f}")
+        z.metric("Trend", {1: "UP", -1: "DOWN", 0: "WAIT"}[int(last["SIGNAL"])])
+        view = df.tail(150).rename_axis("Time").reset_index()
+        st.altair_chart(line(view, "Time:T", "Close:Q", "#f5b942"), use_container_width=True)
+        st.caption(f"Aakhri candle: {df.index[-1]} · Yahoo Finance (delay ho sakta hai). "
+                   "Trend sirf indicator hai, guarantee nahi.")
+
+    with test:
+        spread = st.number_input("Spread / cost (price units)", 0.0, value=round(price * 0.0001, 5),
+                                 format="%.5f", key=f"spread_{name}")
+        sl = st.slider("Stop loss (x ATR)", 0.5, 4.0, 1.5, 0.5)
+        tp = st.slider("Target (x ATR)", 0.5, 6.0, 2.0, 0.5)
+        t = backtest(df, spread, sl, tp)
+        if t.empty:
+            st.info("Koi trade nahi bani.")
+        else:
+            s = stats(t)
+            m = st.columns(3)
+            m[0].metric("Trades", s["Trades"])
+            m[1].metric("Win rate", f"{s['Win rate']:.1f}%")
+            m[2].metric("Profit factor", f"{s['Profit factor']:.2f}")
+            m = st.columns(2)
+            m[0].metric("Net (price units)", f"{s['Net']:,.5g}")
+            m[1].metric("Max drawdown", f"{s['Max drawdown']:,.5g}")
+            if s["Net"] <= 0:
+                st.warning("Is setting par strategy nuqsan mein hai.")
+            if s["Trades"] < 200:
+                st.warning("200 se kam trades: nateeje par bharosa mat karo.")
+            eq = pd.DataFrame({"Trade": range(1, len(t) + 1), "Total": t["Points"].cumsum()})
+            st.altair_chart(line(eq, "Trade:Q", "Total:Q", "#4cc9f0"), use_container_width=True)
+            st.download_button("Trades download (CSV)", t.to_csv(index=False), "backtest.csv")
+
+    with paper:
+        ss = st.session_state
+        ss.setdefault("open", None)
+        ss.setdefault("history", [])
+        if ss.open is None:
+            st.write(f"**{name}** abhi: {price:,.5f}")
+            c1, c2 = st.columns(2)
+            buy, sell = c1.button("BUY"), c2.button("SELL")
+            if buy or sell:
+                ss.open = {"Market": name, "Side": 1 if buy else -1, "Entry": price}
+                st.rerun()
+        else:
+            p = ss.open
+            now = float(load(MARKETS[p["Market"]], tf)["Close"].iloc[-1])
+            pnl = p["Side"] * (now - p["Entry"])
+            st.metric(f"{p['Market']} {'BUY' if p['Side'] == 1 else 'SELL'} @ {p['Entry']:,.5f}",
+                      f"{now:,.5f}", f"{pnl:+,.5f}")
+            if st.button("Trade band karo"):
+                ss.history.append({"Market": p["Market"],
+                                   "Side": "BUY" if p["Side"] == 1 else "SELL",
+                                   "Entry": p["Entry"], "Exit": now, "Points": pnl})
+                ss.open = None
+                st.rerun()
+        if ss.history:
+            h = pd.DataFrame(ss.history)
+            st.dataframe(h, hide_index=True)
+            st.write(f"Jeet: {(h['Points'] > 0).sum()} / {len(h)} (spread shamil nahi)")
+            st.download_button("History download", h.to_csv(index=False), "practice.csv")
+        st.caption("Page reload hone par practice history mit jati hai, download kar lo.")
+
+
+if __name__ == "__main__":
+    main()
+    
