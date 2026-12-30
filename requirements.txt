@@ -1,6 +1,5 @@
-streamlit
+streamlit>=1.40
+yfinance
 pandas
-numpy
-plotly
-requests
-python-binance
+altair
+
