@@ -28,6 +28,46 @@ def add_indicators(df):
     return df
 
 
+STRATEGIES = ["EMA + RSI", "Market structure (BOS)"]
+
+
+def add_structure(df, n=3):
+    """A swing is only known n candles after it forms, so no looking ahead."""
+    df = df.copy()
+    w = 2 * n + 1
+    hi = df["High"].shift(n).where(df["High"].shift(n) == df["High"].rolling(w).max())
+    lo = df["Low"].shift(n).where(df["Low"].shift(n) == df["Low"].rolling(w).min())
+    df["SwingHigh"], df["SwingLow"] = hi.ffill(), lo.ffill()
+    bos = pd.Series(float("nan"), index=df.index)
+    bos[df["Close"] > df["SwingHigh"]] = 1
+    bos[df["Close"] < df["SwingLow"]] = -1
+    df["BOS"] = bos.ffill().fillna(0).astype(int)
+    return df
+
+
+def prepare(df, strategy):
+    df = add_structure(add_indicators(df))
+    if strategy == STRATEGIES[1]:
+        df["SIGNAL"] = df["BOS"]
+    return df
+
+
+def candles(df):
+    d = df.tail(60).rename_axis("Time").reset_index()
+    d["T"] = d["Time"].dt.strftime("%d %b %H:%M")
+    base = alt.Chart(d).encode(x=alt.X("T:O", sort=None, title=None,
+                                       axis=alt.Axis(labels=False, ticks=False)))
+    y = alt.Scale(zero=False)
+    color = alt.condition("datum.Close >= datum.Open",
+                          alt.value("#16a34a"), alt.value("#dc2626"))
+    wick = base.mark_rule().encode(y=alt.Y("Low:Q", scale=y, title=None), y2="High:Q",
+                                   color=color, tooltip=["T", "Open", "High", "Low", "Close"])
+    body = base.mark_bar(size=4).encode(y="Open:Q", y2="Close:Q", color=color)
+    res = base.mark_line(color="#2563eb", interpolate="step-after").encode(y="SwingHigh:Q")
+    sup = base.mark_line(color="#d97706", interpolate="step-after").encode(y="SwingLow:Q")
+    return (wick + body + res + sup).properties(height=340)
+
+
 def backtest(df, spread, sl_mult, tp_mult, start=None):
     """Signal on a closed candle, entry at the next open.
     If stop and target are both hit in one candle, the stop counts."""
@@ -75,9 +115,10 @@ def auto_demo(tf):
         market = st.selectbox("Demo market", list(MARKETS), key="am")
         capital = st.number_input("Demo balance ($)", 100, 1000000, 10000, 100)
         risk = st.slider("Har trade par risk (%)", 0.5, 5.0, 1.0, 0.5)
+        strategy = st.selectbox("Strategy", STRATEGIES, key="as")
         if st.button("▶️ Auto trading start"):
             q.update({"start": pd.Timestamp.now(tz="UTC").isoformat(), "m": market,
-                      "tf": tf, "cap": str(capital), "risk": str(risk)})
+                      "tf": tf, "s": str(STRATEGIES.index(strategy)), "cap": str(capital), "risk": str(risk)})
             st.rerun()
         return
     show_demo()
@@ -94,7 +135,7 @@ def show_demo():
     if len(df) < 50:
         st.error("Data nahi mila.")
         return
-    df = add_indicators(df)
+    df = prepare(df, STRATEGIES[int(q.get("s", 0))])
     start = pd.Timestamp(q["start"])
     if df.index.tz is None:
         start = start.tz_localize(None).normalize() + pd.Timedelta(days=1)
@@ -183,7 +224,8 @@ def main():
     if len(df) < 50:
         st.error("Data nahi mila. Thori der baad Refresh karo.")
         st.stop()
-    df = add_indicators(df)
+    strategy = st.selectbox("Strategy (Market aur Backtest)", STRATEGIES)
+    df = prepare(df, strategy)
     last = df.iloc[-1]
     price = float(last["Close"])
 
@@ -196,8 +238,9 @@ def main():
                  f"{(price / df['Close'].iloc[-2] - 1) * 100:+.2f}%")
         y.metric("RSI", f"{last['RSI']:.1f}")
         z.metric("Trend", {1: "UP", -1: "DOWN", 0: "WAIT"}[int(last["SIGNAL"])])
-        view = df.tail(150).rename_axis("Time").reset_index()
-        st.altair_chart(line(view, "Time:T", "Close:Q", "#f5b942"), use_container_width=True)
+        st.altair_chart(candles(df), use_container_width=True)
+        st.write(f"**Market structure:** {({1: 'BULLISH', -1: 'BEARISH', 0: 'WAIT'})[int(last['BOS'])]}"
+                 f" · Resistance {last['SwingHigh']:,.5g} · Support {last['SwingLow']:,.5g}")
         st.caption(f"Aakhri candle: {df.index[-1]} · Yahoo Finance (delay ho sakta hai). "
                    "Trend sirf indicator hai, guarantee nahi.")
 
