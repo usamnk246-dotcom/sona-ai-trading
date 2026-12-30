@@ -28,15 +28,17 @@ def add_indicators(df):
     return df
 
 
-def backtest(df, spread, sl_mult, tp_mult):
+def backtest(df, spread, sl_mult, tp_mult, start=None):
     """Signal on a closed candle, entry at the next open.
     If stop and target are both hit in one candle, the stop counts."""
-    trades, pos = [], None
+    trades, pos, risk = [], None, 0.0
     rows = list(df.itertuples())
     for i in range(30, len(rows)):
         prev, row = rows[i - 1], rows[i]
-        if pos is None and prev.SIGNAL != 0 and prev.SIGNAL != rows[i - 2].SIGNAL:
+        if pos is None and (prev.SIGNAL != 0 and prev.SIGNAL != rows[i - 2].SIGNAL
+                and (start is None or row.Index >= start)):
             side, entry = prev.SIGNAL, row.Open
+            risk = sl_mult * prev.ATR
             pos = (side, entry, entry - side * sl_mult * prev.ATR,
                    entry + side * tp_mult * prev.ATR, row.Index)
         if pos:
@@ -53,9 +55,72 @@ def backtest(df, spread, sl_mult, tp_mult):
             trades.append({"Opened": opened, "Closed": row.Index,
                            "Side": "BUY" if side == 1 else "SELL",
                            "Entry": entry, "Exit": price,
-                           "Points": side * (price - entry) - spread})
+                           "Points": side * (price - entry) - spread,
+                           "R": (side * (price - entry) - spread) / risk})
             pos = None
-    return pd.DataFrame(trades)
+    t = pd.DataFrame(trades)
+    t.attrs["open"] = pos
+    return t
+
+
+def demo_balance(t, capital, risk_pct):
+    """Each trade risks risk_pct of the current balance."""
+    return capital * (1 + risk_pct / 100 * t["R"]).cumprod()
+
+
+def auto_demo(tf):
+    q = st.query_params
+    if "start" not in q:
+        st.write("App khud BUY/SELL karegi, sirf nakli paise se.")
+        market = st.selectbox("Demo market", list(MARKETS), key="am")
+        capital = st.number_input("Demo balance ($)", 100, 1000000, 10000, 100)
+        risk = st.slider("Har trade par risk (%)", 0.5, 5.0, 1.0, 0.5)
+        if st.button("▶️ Auto trading start"):
+            q.update({"start": pd.Timestamp.now(tz="UTC").isoformat(), "m": market,
+                      "tf": tf, "cap": str(capital), "risk": str(risk)})
+            st.rerun()
+        return
+    show_demo()
+
+
+@st.fragment(run_every=60)
+def show_demo():
+    q = st.query_params
+    if "start" not in q:
+        return
+    market, tf = q["m"], q["tf"]
+    capital, risk = float(q["cap"]), float(q["risk"])
+    df = load(MARKETS[market], tf)
+    if len(df) < 50:
+        st.error("Data nahi mila.")
+        return
+    df = add_indicators(df)
+    start = pd.Timestamp(q["start"])
+    if df.index.tz is None:
+        start = start.tz_localize(None).normalize() + pd.Timedelta(days=1)
+    price = float(df["Close"].iloc[-1])
+    t = backtest(df, price * 0.0001, 1.5, 2.0, start=start)
+    balance = demo_balance(t, capital, risk) if len(t) else pd.Series(dtype=float)
+    now = balance.iloc[-1] if len(t) else capital
+    st.success(f"Auto demo ON · {market} · {tf}")
+    a, b = st.columns(2)
+    a.metric("Demo balance", f"${now:,.2f}", f"{now - capital:+,.2f}")
+    b.metric("Band trades", len(t))
+    if len(t):
+        st.metric("Win rate", f"{(t['Points'] > 0).mean() * 100:.1f}%")
+    pos = t.attrs.get("open")
+    if pos:
+        side, entry, stop, target, opened = pos
+        st.info(f"Khuli trade: {'BUY' if side == 1 else 'SELL'} @ {entry:,.5f} | "
+                f"Stop {stop:,.5f} | Target {target:,.5f}")
+    else:
+        st.info("Naye signal ka intezar hai...")
+    if len(t):
+        st.dataframe(t.assign(Balance=balance.round(2)), hide_index=True)
+    st.caption("Ye page ka link save karo, isi se aapka demo wapas khulega.")
+    if st.button("⏹️ Band karo aur reset"):
+        q.clear()
+        st.rerun(scope="app")
 
 
 def stats(t):
@@ -97,6 +162,10 @@ def main():
     .stButton button,.stDownloadButton button{width:100%;border-radius:12px;
       background:#f5b942;color:#111;border:0;font-weight:700}
     .stButton button p,.stDownloadButton button p{color:#111!important}
+    [data-testid="stMetricDelta"]{background:#fff}
+    [data-testid="stMetricDelta"] *{color:#111!important}
+    [data-testid="stAlert"]{background:#fff4cc;border-radius:12px}
+    [data-testid="stAlert"] p{color:#111!important}
     </style>""", unsafe_allow_html=True)
 
     st.title("📈 SONA Lab")
@@ -118,7 +187,9 @@ def main():
     last = df.iloc[-1]
     price = float(last["Close"])
 
-    live, test, paper = st.tabs(["Market", "Backtest", "Practice"])
+    auto, live, test, paper = st.tabs(["🤖 Auto", "Market", "Backtest", "Practice"])
+    with auto:
+        auto_demo(tf)
     with live:
         x, y, z = st.columns(3)
         x.metric("Price", f"{price:,.5g}" if price < 10 else f"{price:,.2f}",
